@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math/big"
 	"os"
 	"runtime"
 	"strings"
@@ -643,6 +642,7 @@ func (api *API) traceBlock(ctx context.Context, block *types.Block, metadata []t
 			res, err := api.traceTx(ctx, tx, msg, txctx, blockCtx, statedb, config)
 			if err != nil {
 				results[i] = &TxTraceResult{TxHash: tx.Hash(), Error: err.Error()}
+				statedb.RevertToSnapshot(0)
 			} else {
 				results[i] = &TxTraceResult{TxHash: tx.Hash(), Result: res}
 			}
@@ -1034,7 +1034,8 @@ func (api *API) traceTx(ctx context.Context, tx *types.Transaction, message *cor
 			return nil, err
 		}
 	}
-	vmenv := vm.NewEVM(vmctx, vm.TxContext{GasPrice: big.NewInt(0)}, statedb, api.backend.ChainConfig(), vm.Config{Tracer: tracer.Hooks, NoBaseFee: true}, api.backend.GetCustomPrecompiles(vmctx.BlockNumber.Int64()))
+	txCtx := core.NewEVMTxContext(message)
+	vmenv := vm.NewEVM(vmctx, txCtx, statedb, api.backend.ChainConfig(), vm.Config{Tracer: tracer.Hooks}, api.backend.GetCustomPrecompiles(vmctx.BlockNumber.Int64()))
 	statedb.SetLogger(tracer.Hooks)
 
 	// Define a meaningful timeout of a single transaction trace
